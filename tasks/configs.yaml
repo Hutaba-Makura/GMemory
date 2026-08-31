@@ -37,3 +37,6 @@ dylan:
   round_num: 2
   learning_rate: 0.01
   use_critic: False
+
+single:
+  max_action_retries: 3

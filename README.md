@@ -42,7 +42,7 @@ OPENAI_API_KEY = ""  # for OpenAI LLM backend
 
 ### 🔎 Choices Overview
 - Available memories: ***Empty, ChatDev, MetaGPT, Voyager, Generative, MemoryBank, G-Memory***
-- Available MAS: ***AutoGen, DyLAN, MacNet***
+- Available agent workflows: ***Single Agent, AutoGen, DyLAN, MacNet***
 
 ### ▶️ How to Run
 - Option 1: Run with Shell Script. Simply execute the following script:
@@ -54,6 +54,7 @@ OPENAI_API_KEY = ""  # for OpenAI LLM backend
     python tasks/run.py --task alfworld --reasoning io --mas_memory g-memory --max_trials 30 --mas_type autogen --model <your model here>
     python tasks/run.py --task pddl --reasoning io --mas_memory g-memory --max_trials 30 --mas_type autogen --model <your model here>
     python tasks/run.py --task fever --reasoning io --mas_memory g-memory --mas_trials 15 --mas_type autogen --model <your model here>
+    python tasks/run.py --task fever --reasoning io --mas_memory g-memory --max_trials 15 --mas_type single --model <your model here>
     ```
 
 ## 🫡 Citation
