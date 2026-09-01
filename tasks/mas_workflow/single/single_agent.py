@@ -46,6 +46,7 @@ class SingleAgent(MetaMAS):
         self.hire([agent])
         self.set_env(env)
         self.meta_memory = mas_memory
+        self._ingested_episode_keys = set()
 
     def schedule(self, task_config: dict) -> tuple[float, bool]:
         task_main = task_config.get("task_main")
@@ -56,6 +57,7 @@ class SingleAgent(MetaMAS):
         few_shots = task_config.get("few_shots", [])
         agent = self.get_agent(self.agent_name)
         self.env.reset()
+        self._ingest_memory_episodes(task_config.get("memory_episodes", []))
         self.meta_memory.init_task_context(task_main, task_description)
 
         successes, failures, insights = self.meta_memory.retrieve_memory(
@@ -112,6 +114,37 @@ class SingleAgent(MetaMAS):
             if action and action.strip():
                 return action
         raise RuntimeError("The agent did not produce an action")
+
+    def _ingest_memory_episodes(self, episodes: list[dict]) -> None:
+        for episode in episodes:
+            episode_key = episode.get("id")
+            if episode_key and episode_key in self._ingested_episode_keys:
+                continue
+
+            task_main = episode.get("task_main")
+            task_description = episode.get("task_description")
+            if not task_main or not task_description:
+                continue
+
+            self.meta_memory.init_task_context(task_main, task_description)
+            action = episode.get("action", "IngestConversationEpisode[]")
+            observation = episode.get("observation", "Conversation episode stored.")
+            self.meta_memory.add_agent_node(
+                AgentMessage(
+                    agent_name="conversation_ingester",
+                    system_instruction="Store the conversation episode as long-term memory.",
+                    user_instruction=task_description,
+                    message=observation,
+                ),
+                upstream_agent_ids=[],
+            )
+            self.meta_memory.move_memory_state(action, observation, reward=1)
+            self.meta_memory.save_task_context(
+                label=True,
+                feedback="Conversation episode successfully ingested.",
+            )
+            if episode_key:
+                self._ingested_episode_keys.add(episode_key)
 
     @staticmethod
     def _format_experience(message: MASMessage) -> str:

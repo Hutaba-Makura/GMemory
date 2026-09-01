@@ -18,6 +18,16 @@ fever:
   max_steps: 12
   few_shots_num: 3
 
+longmemeval_s:
+  env_config_path: tasks/env_configs/longmemeval_s_config.yaml
+  max_steps: 1
+  few_shots_num: 0
+
+locomo:
+  env_config_path: tasks/env_configs/locomo_config.yaml
+  max_steps: 1
+  few_shots_num: 0
+
 pddl:
   env_config_path: tasks/env_configs/pddl_config.yaml
   max_steps: 30

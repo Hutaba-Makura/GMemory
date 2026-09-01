@@ -1,4 +1,5 @@
 import json
+import os
 import jsonlines
 
 from .base_env import BaseEnv, BaseRecorder
@@ -6,12 +7,22 @@ from .alfworld_env import AlfworldEnv, AlfworldRecorder, get_env_name_from_gamef
 from .sciworld_env import SciworldEnv, SciworldRecorder, build_simplification_str
 from .fever_env import FeverEnv, FeverRecorder
 from .pddl_env.pddl_env import PDDLEnv, PDDLRecorder, get_all_environment_configs
+from .long_memory_env import (
+    LongMemEvalSEnv,
+    LongMemEvalSRecorder,
+    LoCoMoEnv,
+    LoCoMoRecorder,
+    locomo_tasks,
+    longmemeval_s_tasks,
+)
 
 TASKS_PATH = {
     'alfworld': 'data/alfworld/alfworld_tasks_suffix.json',
     'fever': 'data/fever/fever_dev.jsonl',
     'pddl': 'data/pddl/test.jsonl',
     'sciworld': 'data/sciworld/test.jsonl',
+    'longmemeval_s': 'data/longmemeval/longmemeval_s_cleaned.json',
+    'locomo': 'data/locomo/locomo10.json',
 }
 
 ## Tasks
@@ -56,26 +67,52 @@ with open(TASKS_PATH['fever'], 'r') as f:
 TASK_NAMES = ["barman", "blockworld", "gripper", "tyreworld"]
 pddl_tasks: list[dict] = get_all_environment_configs(TASK_NAMES, TASKS_PATH['pddl'])
 
+longmemeval_s_env_config = {}
+locomo_env_config = {}
+if os.path.exists('tasks/env_configs/longmemeval_s_config.yaml'):
+    import yaml
+    with open('tasks/env_configs/longmemeval_s_config.yaml') as reader:
+        longmemeval_s_env_config = yaml.safe_load(reader) or {}
+if os.path.exists('tasks/env_configs/locomo_config.yaml'):
+    import yaml
+    with open('tasks/env_configs/locomo_config.yaml') as reader:
+        locomo_env_config = yaml.safe_load(reader) or {}
+
+longmemeval_s_task_data = longmemeval_s_tasks(
+    TASKS_PATH['longmemeval_s'],
+    longmemeval_s_env_config,
+)
+locomo_task_data = locomo_tasks(
+    TASKS_PATH['locomo'],
+    locomo_env_config,
+)
+
 
 TASK_DATA = {
     'alfworld': alfworld_tasks,
     'sciworld': sciworld_tasks,
     'fever': fever_tasks,
-    'pddl': pddl_tasks
+    'pddl': pddl_tasks,
+    'longmemeval_s': longmemeval_s_task_data,
+    'locomo': locomo_task_data,
 }
 
 ENVS = {
     'alfworld': AlfworldEnv,
     'sciworld': SciworldEnv,
     'fever': FeverEnv,
-    'pddl': PDDLEnv
+    'pddl': PDDLEnv,
+    'longmemeval_s': LongMemEvalSEnv,
+    'locomo': LoCoMoEnv,
 }
 
 RECORDERS = {
     'alfworld': AlfworldRecorder,
     'sciworld': SciworldRecorder,
     'fever': FeverRecorder,
-    'pddl': PDDLRecorder
+    'pddl': PDDLRecorder,
+    'longmemeval_s': LongMemEvalSRecorder,
+    'locomo': LoCoMoRecorder,
 }
 
 
