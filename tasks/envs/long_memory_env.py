@@ -201,7 +201,8 @@ class LongMemoryQAEnv(BaseEnv):
         task_description = (
             f"Question: {question}\n\n"
             "Use the retrieved long-term conversation memories to answer. "
-            "Return exactly Finish[answer]."
+            "Return exactly Finish followed by the specific answer in brackets. "
+            "Do not return the literal placeholder Finish[answer]."
         )
         return task_main, task_description
 
@@ -213,7 +214,7 @@ class LongMemoryQAEnv(BaseEnv):
         action = self.process_action(action)
         answer = self._parse_finish(action)
         if answer is None:
-            return "Invalid action. Use Finish[answer].", -1, False
+            return "Invalid action. Use Finish followed by the specific answer in brackets.", -1, False
 
         self.score = best_score(answer, self.config.get("answers", []))
         self.answered = True
@@ -259,6 +260,8 @@ class LongMemoryQARecorder(BaseRecorder):
         super().task_begin(task_id, task_config)
         sample_id = task_config.get("id", task_id)
         self.log(f"---------- Task: {task_id} ({sample_id}) ----------")
+        self.log(f"Question: {task_config.get('question', '')}")
+        self.log(f"Reference answers: {task_config.get('answers', [])}")
 
     def task_end(self, reward: float, done: bool):
         self.total_score += reward
@@ -315,7 +318,13 @@ def build_memory_episodes(
         episode_id = f"{dataset_name}:{sample_id}:episode:{index}"
         episodes.append({
             "id": episode_id,
-            "task_main": f"{dataset_name} conversation memory {sample_id} episode {index}",
+            "memory_group": str(sample_id),
+            # G-Memory embeds task_main for retrieval. Include the source text so
+            # a question retrieves semantically relevant conversation chunks.
+            "task_main": (
+                f"{dataset_name} conversation memory {sample_id} episode {index}\n"
+                f"{chunk}"
+            ),
             "task_description": (
                 f"Dataset: {dataset_name}\n"
                 f"Conversation id: {sample_id}\n"

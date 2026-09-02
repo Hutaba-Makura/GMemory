@@ -120,6 +120,7 @@ def test_longmemeval_s_loader_builds_chunked_memory_episodes(tmp_path):
     episode_text = "\n".join(item["task_description"] for item in tasks[0]["memory_episodes"])
     assert "Session date: 2024-01-01" in episode_text
     assert "Maya likes jasmine tea." in episode_text
+    assert "Maya likes jasmine tea." in tasks[0]["memory_episodes"][0]["task_main"]
 
 
 def test_locomo_loader_builds_qa_tasks_with_shared_memory_episodes(tmp_path):

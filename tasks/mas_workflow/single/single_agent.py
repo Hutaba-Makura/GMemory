@@ -60,16 +60,27 @@ class SingleAgent(MetaMAS):
         self._ingest_memory_episodes(task_config.get("memory_episodes", []))
         self.meta_memory.init_task_context(task_main, task_description)
 
-        successes, failures, insights = self.meta_memory.retrieve_memory(
-            query_task=task_main,
-            successful_topk=self._successful_topk,
-            failed_topk=self._failed_topk,
-            insight_topk=self._insights_topk,
-            threshold=self._threshold,
-        )
+        memory_episodes = task_config.get("memory_episodes", [])
+        if memory_episodes and hasattr(self.meta_memory, "retrieve_memory_episodes"):
+            memory_group = task_config.get("conversation_id") or task_config.get("id")
+            successes = self.meta_memory.retrieve_memory_episodes(
+                query_task=task_main,
+                top_k=self._successful_topk,
+                memory_group=memory_group,
+            )
+            failures, insights = [], []
+        else:
+            successes, failures, insights = self.meta_memory.retrieve_memory(
+                query_task=task_main,
+                successful_topk=self._successful_topk,
+                failed_topk=self._failed_topk,
+                insight_topk=self._insights_topk,
+                threshold=self._threshold,
+            )
         successful_experiences = [self._format_experience(item) for item in successes]
         failed_experiences = [self._format_experience(item) for item in failures]
         role_insights = self._project_insights(insights, agent.profile)
+        self._log_retrieval(successes, failures)
 
         for index in range(self.env.max_trials):
             prompt = format_single_agent_prompt(
@@ -142,10 +153,14 @@ class SingleAgent(MetaMAS):
                     upstream_agent_ids=[],
                 )
                 self.meta_memory.move_memory_state(action, observation, reward=1)
-                self.meta_memory.save_task_context(
-                    label=True,
-                    feedback="Conversation episode successfully ingested.",
-                )
+                feedback = "Conversation episode successfully ingested."
+                if hasattr(self.meta_memory, "save_memory_episode"):
+                    self.meta_memory.save_memory_episode(
+                        feedback=feedback,
+                        memory_group=episode.get("memory_group"),
+                    )
+                else:
+                    self.meta_memory.save_task_context(label=True, feedback=feedback)
                 if episode_key:
                     self._ingested_episode_keys.add(episode_key)
         finally:
@@ -163,6 +178,25 @@ class SingleAgent(MetaMAS):
         if self._use_projector and isinstance(self.meta_memory, GMemory):
             return self.meta_memory.project_insights(insights, role)
         return insights[:self._insights_topk]
+
+    def _log_retrieval(self, successes: list[MASMessage], failures: list[MASMessage]) -> None:
+        def preview(items: list[MASMessage]) -> str:
+            if not items:
+                return "(none)"
+            previews = []
+            for index, item in enumerate(items, 1):
+                text = item.task_description.replace("\x00", "").strip()
+                if len(text) > 1200:
+                    text = text[:600] + "\n...[truncated]...\n" + text[-600:]
+                previews.append(f"[{index}] {item.task_main.splitlines()[0]}\n{text}")
+            return "\n\n".join(previews)
+
+        self.notify_observers(
+            "Retrieved successful memories:\n"
+            f"{preview(successes)}\n\n"
+            "Retrieved failed memories:\n"
+            f"{preview(failures)}"
+        )
 
     def add_observer(self, observer) -> None:
         self.observers.append(observer)
