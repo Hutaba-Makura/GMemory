@@ -160,6 +160,31 @@ def test_locomo_loader_builds_qa_tasks_with_shared_memory_episodes(tmp_path):
     assert "I moved to Kyoto." in tasks[0]["memory_episodes"][0]["task_description"]
 
 
+def test_locomo_loader_supports_official_session_mapping(tmp_path):
+    dataset_path = tmp_path / "locomo10.json"
+    dataset_path.write_text(
+        json.dumps([{
+            "sample_id": "conv-official",
+            "conversation": {
+                "speaker_a": "Caroline",
+                "speaker_b": "Melanie",
+                "session_1_date_time": "1:56 pm on 8 May, 2023",
+                "session_1": [
+                    {"speaker": "Caroline", "text": "I adopted a dog."},
+                    {"speaker": "Melanie", "text": "That is wonderful."},
+                ],
+            },
+            "qa": [{"question": "What did Caroline adopt?", "answer": "a dog"}],
+        }]),
+        encoding="utf-8",
+    )
+
+    tasks = locomo_tasks(str(dataset_path), {"chunk_max_turns": 20, "chunk_max_chars": 1000})
+    episode = tasks[0]["memory_episodes"][0]["task_description"]
+    assert "Session date: 1:56 pm on 8 May, 2023" in episode
+    assert "Caroline: I adopted a dog." in episode
+
+
 def test_single_agent_ingests_longmemeval_memory_before_answering():
     env = LongMemEvalSEnv({}, max_trials=1)
     task_config = {

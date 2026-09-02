@@ -2,6 +2,7 @@ import json
 import os
 import re
 import string
+from collections import defaultdict
 from dataclasses import dataclass
 from typing import Any
 
@@ -251,6 +252,8 @@ class LongMemoryQARecorder(BaseRecorder):
         super().__post_init__()
         self.counts = 0
         self.total_score = 0.0
+        self.results = []
+        self.category_scores = defaultdict(list)
 
     def task_begin(self, task_id: int, task_config: dict):
         super().task_begin(task_id, task_config)
@@ -262,6 +265,33 @@ class LongMemoryQARecorder(BaseRecorder):
         self.counts += 1
         average = self.total_score / self.counts
         self.log(f"score: {reward:.3f}, ave score: {average:.3f}, done: {done}")
+        category = self.current_task_config.get("category") or "unknown"
+        self.category_scores[str(category)].append(reward)
+        self.results.append({
+            "id": self.current_task_config.get("id", self.current_task_id),
+            "category": category,
+            "score": reward,
+            "done": done,
+        })
+
+    def dataset_end(self) -> None:
+        super().dataset_end()
+        summary = {
+            "num_examples": self.counts,
+            "mean_score": self.total_score / self.counts if self.counts else 0.0,
+            "by_category": {
+                category: {
+                    "num_examples": len(scores),
+                    "mean_score": sum(scores) / len(scores),
+                }
+                for category, scores in sorted(self.category_scores.items())
+            },
+            "results": self.results,
+        }
+        output_path = os.path.join(self.working_dir, "summary.json")
+        with open(output_path, "w", encoding="utf-8") as writer:
+            json.dump(summary, writer, ensure_ascii=False, indent=2)
+        self.log(f"Summary: {output_path}")
 
 
 class LongMemEvalSRecorder(LongMemoryQARecorder):
@@ -340,8 +370,25 @@ def locomo_tasks(path: str, env_config: dict | None = None) -> list[dict]:
     tasks = []
     for conv_index, row in enumerate(conversations):
         conv_id = str(row.get("sample_id") or row.get("conversation_id") or row.get("id") or conv_index)
+        conversation = row.get("conversation")
+        # Official LoCoMo stores sessions in a mapping with session_1,
+        # session_1_date_time, ... keys rather than a list.
+        if isinstance(conversation, dict) and any(
+            re.fullmatch(r"session_\d+", key) for key in conversation
+        ):
+            session_numbers = sorted(
+                int(key.split("_")[1])
+                for key in conversation
+                if re.fullmatch(r"session_\d+", key)
+            )
+            sessions = []
+            for number in session_numbers:
+                session_key = f"session_{number}"
+                date = conversation.get(f"{session_key}_date_time")
+                sessions.append({"date": date, "turns": conversation[session_key]})
+            conversation = sessions
         conversation_text = stringify_messages(
-            row.get("conversation")
+            conversation
             or row.get("messages")
             or row.get("turns")
             or row.get("dialogue")

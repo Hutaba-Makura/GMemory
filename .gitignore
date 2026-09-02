@@ -16,10 +16,16 @@ htmlcov/
 venv/
 .uv-cache/
 .uv-python/
+.pip-tmp/
 .alfworld-data/
 .matplotlib-cache/
 .mypy_cache/
+.hf-cache/
 .ruff_cache/
 
 # G-Memory runtime persistence
 .db/
+
+# Downloaded benchmark data (see scripts/download_long_memory_data.sh)
+data/longmemeval/
+data/locomo/

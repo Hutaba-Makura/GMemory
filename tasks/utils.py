@@ -6,6 +6,7 @@ def get_model_type(model_name: str) -> str:
         'qwen2.5-14b',
         'qwen2.5-32b', 
         'qwen2.5-72b',
+        'qwen3-14b',
         'intern', 
         'deepseek-v3'
     ]

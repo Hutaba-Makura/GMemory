@@ -23,7 +23,14 @@ NUM_COMPS = LLM_CONFIG.get("num_comps", 1)
 URL = os.environ["OPENAI_API_BASE"]
 KEY = os.environ["OPENAI_API_KEY"]
 print('# api url: ', URL)
-print('# api key: ', KEY)
+print('# api key: ', 'configured' if KEY else 'missing')
+
+
+def _env_flag(name: str, default: bool = False) -> bool:
+    value = os.getenv(name)
+    if value is None:
+        return default
+    return value.strip().lower() in {"1", "true", "yes", "on"}
 
 
 completion_tokens, prompt_tokens = 0, 0
@@ -88,13 +95,25 @@ class GPTChat(LLM):
 
         for attempt in range(max_retries):
             try:
+                request_kwargs = {}
+                # Qwen3 enables thinking by default. The task environments expect a
+                # one-line Finish[...] action, so use non-thinking mode unless the
+                # experiment explicitly opts in.
+                if "qwen3" in self.model_name.lower():
+                    request_kwargs["extra_body"] = {
+                        "chat_template_kwargs": {
+                            "enable_thinking": _env_flag("QWEN_ENABLE_THINKING")
+                        }
+                    }
+
                 response = self.client.chat.completions.create(
                     model=self.model_name,  
                     messages=messages,
                     max_tokens=max_tokens,
                     temperature=temperature,
                     n=num_comps,
-                    stop=stop_strs
+                    stop=stop_strs,
+                    **request_kwargs,
                 )
 
                 answer = response.choices[0].message.content
