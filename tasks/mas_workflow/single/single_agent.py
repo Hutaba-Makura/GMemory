@@ -116,35 +116,40 @@ class SingleAgent(MetaMAS):
         raise RuntimeError("The agent did not produce an action")
 
     def _ingest_memory_episodes(self, episodes: list[dict]) -> None:
-        for episode in episodes:
-            episode_key = episode.get("id")
-            if episode_key and episode_key in self._ingested_episode_keys:
-                continue
+        previous_defer = getattr(self.meta_memory, "_defer_maintenance", False)
+        self.meta_memory._defer_maintenance = True
+        try:
+            for episode in episodes:
+                episode_key = episode.get("id")
+                if episode_key and episode_key in self._ingested_episode_keys:
+                    continue
 
-            task_main = episode.get("task_main")
-            task_description = episode.get("task_description")
-            if not task_main or not task_description:
-                continue
+                task_main = episode.get("task_main")
+                task_description = episode.get("task_description")
+                if not task_main or not task_description:
+                    continue
 
-            self.meta_memory.init_task_context(task_main, task_description)
-            action = episode.get("action", "IngestConversationEpisode[]")
-            observation = episode.get("observation", "Conversation episode stored.")
-            self.meta_memory.add_agent_node(
-                AgentMessage(
-                    agent_name="conversation_ingester",
-                    system_instruction="Store the conversation episode as long-term memory.",
-                    user_instruction=task_description,
-                    message=observation,
-                ),
-                upstream_agent_ids=[],
-            )
-            self.meta_memory.move_memory_state(action, observation, reward=1)
-            self.meta_memory.save_task_context(
-                label=True,
-                feedback="Conversation episode successfully ingested.",
-            )
-            if episode_key:
-                self._ingested_episode_keys.add(episode_key)
+                self.meta_memory.init_task_context(task_main, task_description)
+                action = episode.get("action", "IngestConversationEpisode[]")
+                observation = episode.get("observation", "Conversation episode stored.")
+                self.meta_memory.add_agent_node(
+                    AgentMessage(
+                        agent_name="conversation_ingester",
+                        system_instruction="Store the conversation episode as long-term memory.",
+                        user_instruction=task_description,
+                        message=observation,
+                    ),
+                    upstream_agent_ids=[],
+                )
+                self.meta_memory.move_memory_state(action, observation, reward=1)
+                self.meta_memory.save_task_context(
+                    label=True,
+                    feedback="Conversation episode successfully ingested.",
+                )
+                if episode_key:
+                    self._ingested_episode_keys.add(episode_key)
+        finally:
+            self.meta_memory._defer_maintenance = previous_defer
 
     @staticmethod
     def _format_experience(message: MASMessage) -> str:

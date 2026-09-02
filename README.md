@@ -17,7 +17,7 @@ pip install -r requirements.txt
 
 ## 🚀 Quick Start
 
-### Local Qwen3-14B: LoCoMo and LongMemEval-S
+### Local Qwen3-8B-AWQ: LoCoMo and LongMemEval-S
 
 The included runner uses a local vLLM OpenAI-compatible endpoint. Run these
 commands on a GPU compute node (not a login node):
@@ -28,9 +28,9 @@ bash scripts/setup_local_qwen.sh
 conda activate gmemory-qwen3
 bash scripts/download_long_memory_data.sh
 
-# Terminal/job 1: start Qwen3-14B
+# Terminal/job 1: start quantized Qwen3-8B
 conda activate gmemory-vllm
-bash scripts/serve_qwen3_14b.sh
+bash scripts/serve_qwen3_8b.sh
 
 # Terminal/job 2: first verify one example from each dataset
 conda activate gmemory-qwen3
@@ -40,19 +40,25 @@ LIMIT=1 bash scripts/run_long_memory.sh
 bash scripts/run_long_memory.sh
 ```
 
-If one GPU cannot hold the BF16 model and KV cache, allocate multiple GPUs and
-set `TENSOR_PARALLEL_SIZE`, for example
-`TENSOR_PARALLEL_SIZE=2 bash scripts/serve_qwen3_14b.sh`. The default context
-length is 32768; override it with `MAX_MODEL_LEN` if the allocated GPUs allow
-more. Model files are downloaded into the normal Hugging Face cache; set
+The default uses the official 4-bit AWQ checkpoint so it fits on a 16 GiB GPU.
+The context length is 16384; override it with `MAX_MODEL_LEN` if the allocated
+GPU allows more. Model files are downloaded into the normal Hugging Face cache; set
 `HF_HOME` to the university's large-capacity scratch area when required.
+
+If port 8000 is already occupied, use the same alternative port for both
+commands:
+
+```bash
+VLLM_PORT=8001 bash scripts/serve_qwen3_8b.sh
+VLLM_PORT=8001 LIMIT=1 bash scripts/run_long_memory.sh
+```
 
 Qwen3 thinking is disabled by default because this benchmark expects a
 single-line `Finish[answer]` action. The runner writes aggregate and
 per-category scores to:
 
 ```text
-.db/qwen3-14b/<dataset>/single/g-memory/summary.json
+.db/qwen3-8b/<dataset>/single/g-memory/summary.json
 ```
 
 These are the repository's deterministic normalized exact/containment/token-F1

@@ -103,10 +103,16 @@ class GMemory(MASMemoryBase):
             raise ValueError('The mas_message must have label!')
         
         # finetune and merge insights
-        if self.memory_size >= self._start_insights_threshold and self.memory_size % self._rounds_per_insights == 0:
-            self.insights_layer.finetune_insights(self._insights_point_num)
-        if self.memory_size % 20 == 0: 
-            self.insights_layer.merge_insights() 
+        # Bulk conversation ingestion creates many memory documents before the
+        # actual QA task starts. Running LLM-based insight maintenance for every
+        # fifth chunk is both wasteful and can issue dozens of API calls before
+        # the first question. The workflow temporarily enables this flag while
+        # loading those chunks.
+        if not getattr(self, "_defer_maintenance", False):
+            if self.memory_size >= self._start_insights_threshold and self.memory_size % self._rounds_per_insights == 0:
+                self.insights_layer.finetune_insights(self._insights_point_num)
+            if self.memory_size % 20 == 0:
+                self.insights_layer.merge_insights()
 
         self._index_done()
 
@@ -440,14 +446,22 @@ class TaskLayer:
                 embeddings.append(embedding)
                 valid_nodes.append(node)
 
-        X = np.vstack(embeddings)
-        fin = FINCH(metric='cosine')
+        if not embeddings:
+            return
+        if len(valid_nodes) == 1:
+            labels = np.zeros(1, dtype=int)
+        else:
+            X = np.vstack(embeddings)
 
-        try: 
-            labels = fin.fit_predict(X)
-        except Exception as e:   
-            print(f"FINCH clustering failed: {e}")
-            labels = np.zeros(len(valid_nodes), dtype=int)
+            try:
+                # finch-clust exposes a function returning an N x P matrix of
+                # partitions, not a scikit-learn estimator. Use the finest
+                # (first) partition for graph neighborhoods.
+                partitions, _, _ = FINCH(X, distance='cosine', verbose=False)
+                labels = partitions[:, 0]
+            except Exception as e:
+                print(f"FINCH clustering failed: {e}")
+                labels = np.zeros(len(valid_nodes), dtype=int)
 
         for node, label in zip(valid_nodes, labels):
             self.graph.nodes[node]['cluster_id'] = int(label)
