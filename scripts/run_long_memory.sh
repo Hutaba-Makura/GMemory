@@ -55,6 +55,7 @@ for dataset in longmemeval_s locomo; do
     --mas_type single \
     --model "${model}" \
     --successful_topk "${SUCCESSFUL_TOPK:-5}" \
-    --insights_topk "${INSIGHTS_TOPK:-0}" \
+    --failed_topk "${FAILED_TOPK:-1}" \
+    --insights_topk "${INSIGHTS_TOPK:-3}" \
     "${limit_args[@]}"
 done

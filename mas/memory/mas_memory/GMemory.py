@@ -13,7 +13,6 @@ from finch import FINCH
 import pickle
 import networkx as nx
 import logging
-import uuid
 
 from .memory_base import MASMemoryBase
 from ..common import MASMessage, StateChain
@@ -104,85 +103,12 @@ class GMemory(MASMemoryBase):
             raise ValueError('The mas_message must have label!')
         
         # finetune and merge insights
-        # Bulk conversation ingestion creates many memory documents before the
-        # actual QA task starts. Running LLM-based insight maintenance for every
-        # fifth chunk is both wasteful and can issue dozens of API calls before
-        # the first question. The workflow temporarily enables this flag while
-        # loading those chunks.
-        if not getattr(self, "_defer_maintenance", False):
-            if self.memory_size >= self._start_insights_threshold and self.memory_size % self._rounds_per_insights == 0:
-                self.insights_layer.finetune_insights(self._insights_point_num)
-            if self.memory_size % 20 == 0:
-                self.insights_layer.merge_insights()
+        if self.memory_size >= self._start_insights_threshold and self.memory_size % self._rounds_per_insights == 0:
+            self.insights_layer.finetune_insights(self._insights_point_num)
+        if self.memory_size % 20 == 0:
+            self.insights_layer.merge_insights()
 
         self._index_done()
-
-    def save_memory_episode(
-        self,
-        feedback: str = None,
-        memory_group: str | None = None,
-    ) -> MASMessage:
-        """Store a dataset conversation chunk without LLM trajectory analysis.
-
-        Conversation chunks are source material, not solved agent trajectories.
-        Calling ``save_task_context`` would ask the LLM to extract key steps for
-        every chunk, which is unnecessary and extremely expensive.
-        """
-        mas_message = self.current_task_context
-        if mas_message is None:
-            raise RuntimeError('The current inside-trial memory is empty.')
-
-        mas_message.label = True
-        if feedback is not None:
-            mas_message.task_description += f'\n- Environment feedback\n{feedback}\n'
-        mas_message.add_extra_field('clean_traj', mas_message.task_trajectory)
-        mas_message.add_extra_field('key_steps', '')
-
-        document_id = str(uuid.uuid5(uuid.NAMESPACE_URL, mas_message.task_main))
-        existing = self.main_memory.get(ids=[document_id]).get("ids", [])
-        metadata = MASMessage.to_dict(mas_message)
-        metadata["memory_episode"] = True
-        if memory_group is not None:
-            metadata["memory_group"] = str(memory_group)
-        document = Document(
-            page_content=mas_message.task_main,
-            metadata=metadata,
-        )
-        if existing:
-            # Upgrade episodes written by older runs that lack group metadata.
-            self.main_memory.update_documents(ids=[document_id], documents=[document])
-        else:
-            self.main_memory.add_documents([document], ids=[document_id])
-        self._index_done()
-        return mas_message
-
-    def retrieve_memory_episodes(
-        self,
-        query_task: str,
-        top_k: int = 5,
-        memory_group: str | None = None,
-    ) -> list[MASMessage]:
-        """Retrieve source conversation chunks without graph expansion/reranking."""
-        if top_k <= 0:
-            return []
-
-        episode_filter = (
-            {"memory_group": str(memory_group)}
-            if memory_group is not None
-            else {"memory_episode": True}
-        )
-        documents = self.main_memory.similarity_search(
-            query=query_task,
-            k=top_k,
-            filter=episode_filter,
-        )
-        messages = []
-        for document in documents:
-            metadata = dict(document.metadata)
-            metadata.pop("memory_episode", None)
-            metadata.pop("memory_group", None)
-            messages.append(MASMessage.from_dict(metadata))
-        return messages
 
     def _retrieve_memory_raw(
         self, 

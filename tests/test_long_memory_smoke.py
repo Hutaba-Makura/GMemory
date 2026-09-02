@@ -43,6 +43,8 @@ class LongMemoryReasoning:
         prompt = prompts[1].content
         assert "Relevant successful experiences" in prompt
         assert "jasmine tea" in prompt
+        assert "Generalized insights" in prompt
+        assert "Use retrieved conversation evidence." in prompt
         assert "Question: What tea does Maya prefer?" in prompt
         return "Finish[jasmine tea]"
 
@@ -59,7 +61,7 @@ class RecordingMemory:
 
     def retrieve_memory(self, **kwargs):
         self.calls.append(("retrieve", kwargs))
-        return list(self.saved), [], []
+        return list(self.saved), [], ["Use retrieved conversation evidence."]
 
     def summarize(self):
         return self.context.task_description + self.context.task_trajectory
@@ -210,10 +212,12 @@ def test_single_agent_ingests_longmemeval_memory_before_answering():
         LongMemoryReasoning(),
         memory,
         env,
-        {"successful_topk": 1, "failed_topk": 0, "insights_topk": 0},
+        {"successful_topk": 1, "failed_topk": 0, "insights_topk": 3},
     )
 
     assert workflow.schedule(task_config) == (1.0, True)
     assert [call[0] for call in memory.calls].count("retrieve") == 1
+    retrieve_call = next(call for call in memory.calls if call[0] == "retrieve")
+    assert retrieve_call[1]["insight_topk"] == 3
     assert memory.calls[0] == ("init", "LongMemEval-S conversation memory q-1 episode 0")
     assert any(call[0] == "state" and "IngestConversationEpisode" in call[1] for call in memory.calls)

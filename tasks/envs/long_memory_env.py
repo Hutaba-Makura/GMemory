@@ -318,7 +318,6 @@ def build_memory_episodes(
         episode_id = f"{dataset_name}:{sample_id}:episode:{index}"
         episodes.append({
             "id": episode_id,
-            "memory_group": str(sample_id),
             # G-Memory embeds task_main for retrieval. Include the source text so
             # a question retrieves semantically relevant conversation chunks.
             "task_main": (
