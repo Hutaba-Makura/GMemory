@@ -9,6 +9,9 @@ export OPENAI_API_KEY="${OPENAI_API_KEY:-local-vllm}"
 export QWEN_ENABLE_THINKING="${QWEN_ENABLE_THINKING:-false}"
 export ALFWORLD_DATA="${ALFWORLD_DATA:-${repo_dir}/.alfworld-data}"
 export MPLCONFIGDIR="${MPLCONFIGDIR:-${repo_dir}/.matplotlib-cache}"
+# Keep retrieval embeddings off the GPU occupied by the vLLM server. On g19,
+# physical GPU 2 is available for the evaluator by default.
+export EMBEDDING_DEVICE="${EMBEDDING_DEVICE:-cuda:2}"
 export NO_PROXY="127.0.0.1,localhost${NO_PROXY:+,${NO_PROXY}}"
 export no_proxy="${NO_PROXY}"
 model="${QWEN_MODEL:-Qwen/Qwen3-8B-AWQ}"

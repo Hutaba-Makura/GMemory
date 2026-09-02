@@ -66,6 +66,11 @@ scores. They are useful for comparing G-Memory runs but are not the official
 LLM-judge score from LongMemEval. Use the official benchmark evaluator when
 reporting numbers directly against the LongMemEval paper.
 
+The sentence-transformer used for memory retrieval runs on physical GPU 2 by
+default (`EMBEDDING_DEVICE=cuda:2`) so it does not compete with the vLLM GPU on
+g19. Override `EMBEDDING_DEVICE` when using a node with a different GPU layout;
+`EMBEDDING_DEVICE=cpu` remains available as a fallback.
+
 ### 🌳 Environments
 Please download the ALFWorld, PDDL, FEVER datasets and place it in the data folder.
 - 🏠 [ALFWorld](https://github.com/alfworld/alfworld)

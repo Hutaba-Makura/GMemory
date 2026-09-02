@@ -55,17 +55,21 @@ _EMBEDDING_MODEL_CACHE = {}
 class EmbeddingFunc:
 
     model_type: str = "sentence-transformers/all-MiniLM-L6-v2"
+    device: str = "cpu"
 
     def __post_init__(self):
-        if self.model_type not in _EMBEDDING_MODEL_CACHE:
-            _EMBEDDING_MODEL_CACHE[self.model_type] = SentenceTransformer(self.model_type)
+        cache_key = (self.model_type, self.device)
+        if cache_key not in _EMBEDDING_MODEL_CACHE:
+            _EMBEDDING_MODEL_CACHE[cache_key] = SentenceTransformer(
+                self.model_type,
+                device=self.device,
+            )
 
-        self.func: SentenceTransformer = _EMBEDDING_MODEL_CACHE[self.model_type]
+        self.func: SentenceTransformer = _EMBEDDING_MODEL_CACHE[cache_key]
 
     def embed_documents(self, texts: list[str]) -> list[list]:
         return [self.func.encode(text).tolist() for text in texts]
 
     def embed_query(self, query: str) -> list:
         return self.func.encode(query).tolist()
-
 

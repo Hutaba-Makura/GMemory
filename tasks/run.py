@@ -71,7 +71,10 @@ def build_mas(
     llm_type: str = None,
 ) -> None:
     
-    embed_func = EmbeddingFunc(CONFIG.get('embedding_model', "sentence-transformers/all-MiniLM-L6-v2")) 
+    embed_func = EmbeddingFunc(
+        CONFIG.get('embedding_model', "sentence-transformers/all-MiniLM-L6-v2"),
+        device=os.getenv("EMBEDDING_DEVICE", "cpu"),
+    )
     reasoning_module_type, mas_memory_module_type = module_map(reasoning, mas_memory)
 
     llm_model: LLMCallable = GPTChat(model_name=llm_type)
